@@ -9,42 +9,57 @@ public class InterviewService {
 
     public Result evaluateAnswer(Question q, String answer) {
         if (answer == null || answer.trim().isEmpty()) {
-            return new Result(0, "Please provide an answer.");
+            return new Result(0, "System Error: Null signal received. Please provide cognitive input.");
         }
 
         String[] keywords = q.getKeywords().split(",");
-        int matched = 0;
+        java.util.List<String> matchedKeywords = new java.util.ArrayList<>();
+        java.util.List<String> missingKeywords = new java.util.ArrayList<>();
         String content = answer.toLowerCase();
 
         for (String k : keywords) {
-            if (content.contains(k.trim().toLowerCase())) {
-                matched++;
+            String trimmedKey = k.trim().toLowerCase();
+            if (content.contains(trimmedKey)) {
+                matchedKeywords.add(trimmedKey);
+            } else {
+                missingKeywords.add(trimmedKey);
             }
         }
 
         // Base score from keywords
-        double keywordScore = (matched * 100.0) / keywords.length;
+        double keywordScore = (matchedKeywords.size() * 100.0) / keywords.length;
 
         // Quality multipliers (simulating AI understanding)
-        double lengthFactor = Math.min(answer.length() / 100.0, 1.2); // Bonus for detailed answers
-        if (answer.length() < 20)
-            lengthFactor = 0.5; // Penalty for too short answers
+        double lengthFactor = Math.min(answer.length() / 150.0, 1.15); // Bonus for detailed answers
+        if (answer.length() < 30)
+            lengthFactor = 0.4; // Heavy penalty for too short answers
 
-        int finalScore = (int) Math.min(100, keywordScore * lengthFactor);
-
-        String feedback;
-        if (finalScore >= 85) {
-            feedback = "Excellent! You demonstrated a strong understanding of " + q.getQuestion()
-                    + ". Your answer was detailed and covered key concepts.";
-        } else if (finalScore >= 70) {
-            feedback = "Good job. You covered the main points, but could add more specific examples or technical details.";
-        } else if (finalScore >= 40) {
-            feedback = "A decent start, but you missed some critical keywords and your explanation could be more thorough.";
-        } else {
-            feedback = "This answer needs significant improvement. Try to focus on the key terms: " + q.getKeywords()
-                    + ".";
+        // Complexity bonus (looking for transition words/structure)
+        double complexityBonus = 0;
+        String[] advancedTokens = { "therefore", "furthermore", "however", "consequently", "specifically",
+                "implementation" };
+        for (String token : advancedTokens) {
+            if (content.contains(token))
+                complexityBonus += 2;
         }
 
-        return new Result(finalScore, feedback);
+        int finalScore = (int) Math.min(100, (keywordScore * lengthFactor) + complexityBonus);
+
+        StringBuilder feedback = new StringBuilder();
+        if (finalScore >= 85) {
+            feedback.append("Excellent synchronization! You demonstrated mastery of \"").append(q.getQuestion())
+                    .append("\". ");
+            feedback.append("Key concepts identified: ").append(String.join(", ", matchedKeywords)).append(".");
+        } else if (finalScore >= 60) {
+            feedback.append("Signal stable. You covered ").append(matchedKeywords.size()).append(" out of ")
+                    .append(keywords.length()).append(" core concepts. ");
+            feedback.append("Consider detailing: ").append(String.join(", ", missingKeywords)).append(".");
+        } else {
+            feedback.append("Weak cognitive link. Your response missed critical architectural pillars. ");
+            feedback.append("Focus on integrating these terms: ").append(String.join(", ", missingKeywords))
+                    .append(".");
+        }
+
+        return new Result(finalScore, feedback.toString());
     }
 }

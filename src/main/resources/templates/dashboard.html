@@ -114,10 +114,11 @@
                 <table>
                     <thead>
                         <tr>
-                            <th>Sequence</th>
+                            <th>ID</th>
                             <th>Timestamp</th>
                             <th>Topic</th>
-                            <th>Match Score</th>
+                            <th>Score</th>
+                            <th>AI Feedback</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -133,6 +134,8 @@
                                 <strong th:text="${result.score} + '%'"
                                     th:classappend="${result.score >= 80 ? 'score-high' : (result.score >= 40 ? 'score-mid' : 'score-low')}"></strong>
                             </td>
+                            <td style="font-size: 0.85rem; color: var(--text-dim); max-width: 300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
+                                th:text="${result.feedback}" th:title="${result.feedback}"></td>
                         </tr>
                     </tbody>
                 </table>
@@ -161,14 +164,13 @@
                     datasets: [{
                         label: 'Interview Score',
                         data: scoresLine,
-                        borderColor: '#4facfe',
-                        backgroundColor: 'rgba(79, 172, 254, 0.2)',
+                        borderColor: '#7c4dff',
+                        backgroundColor: 'rgba(124, 77, 255, 0.1)',
                         borderWidth: 3,
+                        pointRadius: 4,
+                        pointBackgroundColor: '#00e5ff',
                         tension: 0.4,
-                        fill: true,
-                        pointBackgroundColor: '#ffffff',
-                        pointBorderColor: '#4facfe',
-                        pointHoverRadius: 6
+                        fill: true
                     }]
                 },
                 options: {
@@ -179,12 +181,12 @@
                         y: {
                             beginAtZero: true,
                             max: 100,
-                            grid: { color: 'rgba(255, 255, 255, 0.1)' },
-                            ticks: { color: 'rgba(255, 255, 255, 0.7)' }
+                            grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                            ticks: { color: 'rgba(255, 255, 255, 0.5)' }
                         },
                         x: {
                             grid: { display: false },
-                            ticks: { color: 'rgba(255, 255, 255, 0.7)', maxRotation: 45, minRotation: 45 }
+                            ticks: { color: 'rgba(255, 255, 255, 0.5)', maxRotation: 45, minRotation: 45 }
                         }
                     }
                 }
@@ -203,12 +205,12 @@
                         datasets: [{
                             label: 'Avg Score',
                             data: dataRadar,
-                            backgroundColor: 'rgba(74, 222, 128, 0.2)',
-                            borderColor: '#4ade80',
-                            pointBackgroundColor: '#4ade80',
-                            pointBorderColor: '#fff',
-                            pointHoverBackgroundColor: '#fff',
-                            pointHoverBorderColor: '#4ade80'
+                            backgroundColor: 'rgba(0, 229, 255, 0.2)',
+                            borderColor: '#00e5ff',
+                            borderWidth: 2,
+                            pointBackgroundColor: '#fff',
+                            pointBorderColor: '#00e5ff',
+                            pointHoverRadius: 5
                         }]
                     },
                     options: {
@@ -217,10 +219,10 @@
                         plugins: { legend: { display: false } },
                         scales: {
                             r: {
-                                angleLines: { color: 'rgba(255, 255, 255, 0.1)' },
                                 grid: { color: 'rgba(255, 255, 255, 0.1)' },
-                                pointLabels: { color: 'rgba(255, 255, 255, 0.7)', font: { size: 12 } },
-                                ticks: { display: false },
+                                angleLines: { color: 'rgba(255, 255, 255, 0.1)' },
+                                pointLabels: { color: 'rgba(255, 255, 255, 0.8)', font: { family: 'Orbitron', size: 10 } },
+                                ticks: { display: false, stepSize: 20 },
                                 suggestedMin: 0,
                                 suggestedMax: 100
                             }

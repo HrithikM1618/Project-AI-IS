@@ -329,19 +329,23 @@
                     }
                     if (finalTranscript) {
                         answerArea.value += (answerArea.value ? ' ' : '') + finalTranscript;
+                        answerArea.style.borderColor = "var(--secondary)";
+                        setTimeout(() => { answerArea.style.borderColor = "rgba(124, 77, 255, 0.2)"; }, 500);
                     }
                 };
 
                 recognition.onstart = () => {
                     isListening = true;
-                    micBtn.innerHTML = '<i class="fas fa-stop"></i> Stop Listening';
-                    micBtn.classList.add('btn-primary');
+                    micBtn.innerHTML = '<i class="fas fa-stop-circle pulse"></i> Recording...';
+                    micBtn.style.background = "var(--danger)";
+                    micBtn.style.color = "white";
                 };
 
                 recognition.onend = () => {
                     isListening = false;
                     micBtn.innerHTML = '<i class="fas fa-microphone"></i> Voice Answer';
-                    micBtn.classList.remove('btn-primary');
+                    micBtn.style.background = "";
+                    micBtn.style.color = "";
                 };
             }
 
