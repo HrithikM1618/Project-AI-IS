@@ -52,7 +52,7 @@ public class InterviewService {
             feedback.append("Key concepts identified: ").append(String.join(", ", matchedKeywords)).append(".");
         } else if (finalScore >= 60) {
             feedback.append("Signal stable. You covered ").append(matchedKeywords.size()).append(" out of ")
-                    .append(keywords.length()).append(" core concepts. ");
+                    .append(keywords.length).append(" core concepts. ");
             feedback.append("Consider detailing: ").append(String.join(", ", missingKeywords)).append(".");
         } else {
             feedback.append("Weak cognitive link. Your response missed critical architectural pillars. ");
