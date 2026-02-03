@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interview - AI Interview Simulator</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- MediaPipe Face Detection Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_detection"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils"></script>
+    <!-- Confetti Library -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+</head>
+
+<body>
+    <nav class="navbar">
+        <a href="/dashboard" class="navbar-brand">
+            <i class="fas fa-radar"></i> AI Interview HUD
+        </a>
+        <div class="navbar-user">
+            <span th:text="'Agent: ' + ${username}"></span>
+            <a href="/dashboard" class="btn btn-logout" style="border-radius: 20px;">
+                <i class="fas fa-chevron-left"></i> Abort Session
+            </a>
+        </div>
+    </nav>
+
+    <div class="container content-fade">
+        <h1 class="page-title">Interview Session</h1>
+
+        <!-- Category Filter -->
+        <div class="category-filter">
+            <a th:href="@{/interview(category='All')}" class="category-badge"
+                th:classappend="${selectedCategory == 'All' ? 'active' : ''}">Global</a>
+            <th:block th:each="cat : ${categories}">
+                <a th:href="@{/interview(category=${cat})}" class="category-badge"
+                    th:classappend="${selectedCategory == cat ? 'active' : ''}" th:text="${cat}"></a>
+            </th:block>
+        </div>
+
+        <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+
+        <div class="video-grid">
+            <!-- Left Side: Video Feed -->
+            <div class="video-container">
+                <div class="live-indicator">
+                    <div class="dot"></div>
+                    <span>HUD FEED : ACTIVE</span>
+                </div>
+                <video id="webcamFeed" autoplay playsinline></video>
+                <div class="proctoring-overlay">
+                    <div id="tabStatus" class="detection-status">
+                        <div class="status-dot success"></div>
+                        <span>SYNC: TAB_LOCKED</span>
+                    </div>
+                    <div id="faceStatus" class="detection-status">
+                        <div class="status-dot warning"></div>
+                        <span>INTERVIEW: INITIALIZING...</span>
+                    </div>
+                </div>
+                <div id="videoPlaceholder" class="video-placeholder" style="display: none;">
+                    <i class="fas fa-video-slash"></i>
+                    <p>Optical synchronization required.</p>
+                    <button onclick="startWebcam()" class="btn btn-primary"
+                        style="margin-top: 1rem; width: auto;">Initiate Sync</button>
+                </div>
+            </div>
+
+            <!-- Right Side: Interview Content -->
+            <div class="content-side">
+                <div th:if="${question}" class="glass-card"
+                    style="margin-bottom: 2rem; border-left: 4px solid var(--primary);">
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                        <h2 style="margin: 0; font-size: 1rem; font-family: 'Orbitron'; color: var(--secondary);">
+                            <i class="fas fa-terminal"></i> Incoming Question:
+                        </h2>
+                        <div style="display: flex; gap: 0.8rem; align-items: center;">
+                            <div id="timerDisplay"
+                                style="background: rgba(0, 229, 255, 0.1); border: 1px solid var(--secondary); padding: 0.4rem 0.8rem; border-radius: 8px; font-weight: bold; color: var(--secondary); font-family: 'Orbitron'; font-size: 0.8rem;"
+                                th:if="${score == null}">
+                                <i class="fas fa-hourglass-half"></i> <span id="timeRemaining">60</span>S
+                            </div>
+                            <button onclick="speakQuestion()" class="btn btn-secondary"
+                                style="padding: 0.4rem 0.8rem; height: 32px;" title="Read Aloud">
+                                <i class="fas fa-volume-up"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <p id="questionText" class="question-text" th:text="${question.question}"
+                        style="font-size: 1.1rem; color: #fff;"></p>
+                </div>
+
+                <!-- Answer Form -->
+                <div th:if="${score == null && question != null}" class="glass-card">
+                    <form th:action="@{/submit}" method="post" id="interviewForm">
+                        <input type="hidden" name="questionId" th:value="${question.id}">
+
+                        <div class="form-group">
+                            <div
+                                style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                                <label for="answer" style="margin: 0;">Your Response:</label>
+                                <button type="button" id="micBtn" onclick="toggleSTT()" class="btn btn-secondary"
+                                    style="padding: 0.3rem 0.8rem; font-size: 0.8rem;">
+                                    <i class="fas fa-microphone"></i> Voice Answer
+                                </button>
+                            </div>
+                            <textarea id="answer" name="answer" class="form-control"
+                                placeholder="Interview link active. Provide your response..." required autofocus
+                                style="min-height: 180px; font-size: 1rem; border-color: rgba(124, 77, 255, 0.2);"></textarea>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-paper-plane"></i> Transmit Data
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Result Display -->
+                <div th:if="${score != null}" class="glass-card content-reveal"
+                    style="margin-top: 0; text-align: center; border-color: var(--primary);">
+                    <h3 style="font-family: 'Orbitron'; color: var(--secondary); margin-bottom: 1.5rem;">Interview
+                        Analysis
+                        Complete</h3>
+
+                    <div class="score-circle">
+                        <div class="val"
+                            th:classappend="${score >= 80 ? 'score-high' : (score >= 40 ? 'score-mid' : 'score-low')}"
+                            th:text="${score}"></div>
+                        <div style="font-size: 0.8rem; color: var(--text-dim); font-family: 'Orbitron';">MATCH %</div>
+                    </div>
+
+                    <div class="feedback-text"
+                        style="font-size: 1rem; background: rgba(255,255,255,0.03); padding: 1.5rem; border-radius: 15px; border: 1px solid var(--glass-border);">
+                        <i class="fas fa-robot"
+                            style="color: var(--primary); margin-bottom: 0.5rem; font-size: 1.2rem;"></i><br>
+                        <span th:text="${feedback}"></span>
+                    </div>
+
+                    <div style="margin-top: 2rem; display: flex; gap: 1rem; justify-content: center;">
+                        <a th:href="@{/interview(category=${selectedCategory})}" class="btn btn-primary"
+                            style="width: auto;">
+                            <i class="fas fa-forward"></i> Next Challenge</a>
+                        <a href="/dashboard" class="btn btn-secondary">
+                            <i class="fas fa-home"></i> Return to Hub</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Warning Modal -->
+    <div id="proctorModalOverlay" class="proctor-modal-overlay">
+        <div class="proctor-modal">
+            <h2 id="proctorModalTitle">Warning</h2>
+            <p id="proctorModalMessage">Violation detected.</p>
+            <button onclick="closeProctorModal()" class="btn-close">I Understand</button>
+        </div>
+    </div>
+
+    <script>
+        class ProctoringSystem {
+            constructor() {
+                this.faceDetection = null;
+                this.camera = null;
+                this.videoElement = document.getElementById('webcamFeed');
+                this.isTabActive = true;
+                this.violations = {
+                    tabSwitch: 0,
+                    noFace: 0,
+                    multipleFaces: 0
+                };
+
+                this.init();
+            }
+
+            async init() {
+                this.setupTabEvents();
+                await this.setupFaceDetection();
+            }
+
+            setupTabEvents() {
+                document.addEventListener('visibilitychange', () => {
+                    if (document.hidden) {
+                        this.handleViolation('Tab Switch Detected', 'Please stay on this tab during the interview. Further violations may result in session termination.');
+                        this.updateStatus('tabStatus', 'Tab Inactive', 'error');
+                        this.violations.tabSwitch++;
+                    } else {
+                        this.updateStatus('tabStatus', 'Tab Active', 'success');
+                    }
+                });
+
+                window.addEventListener('blur', () => {
+                    if (this.isTabActive) {
+                        this.handleViolation('Window Focus Lost', 'You have switched focus away from the interview window.');
+                        this.updateStatus('tabStatus', 'Window Blurred', 'warning');
+                    }
+                });
+
+                window.addEventListener('focus', () => {
+                    this.updateStatus('tabStatus', 'Tab Active', 'success');
+                });
+            }
+
+            async setupFaceDetection() {
+                this.faceDetection = new FaceDetection({
+                    locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/${file}`
+                });
+
+                this.faceDetection.setOptions({
+                    model: 'short',
+                    minDetectionConfidence: 0.5
+                });
+
+                this.faceDetection.onResults((results) => {
+                    const faceCount = results.detections ? results.detections.length : 0;
+
+                    if (faceCount === 0) {
+                        this.updateStatus('faceStatus', 'No Face Detected', 'error');
+                        // We don't show a modal for "no face" continuously to avoid annoyance, 
+                        // but we highlight the video feed in CSS if needed.
+                    } else if (faceCount > 1) {
+                        this.updateStatus('faceStatus', 'Multiple Persons!', 'error');
+                        this.handleViolation('Multiple Persons Detected', 'Please ensure only one person is visible in the frame.');
+                    } else {
+                        this.updateStatus('faceStatus', 'Face Verified', 'success');
+                    }
+                });
+
+                // The camera utility will call this.onFrame
+                this.camera = new Camera(this.videoElement, {
+                    onFrame: async () => {
+                        await this.faceDetection.send({ image: this.videoElement });
+                    },
+                    width: 1280,
+                    height: 720
+                });
+
+                await this.camera.start();
+            }
+
+            updateStatus(id, text, type) {
+                const element = document.getElementById(id);
+                if (!element) return;
+
+                element.querySelector('span').innerText = text;
+                const dot = element.querySelector('.status-dot');
+                dot.className = 'status-dot ' + type;
+            }
+
+            handleViolation(title, message) {
+                showProctorModal(title, message);
+                // Highlight video container
+                document.querySelector('.video-container').classList.add('violation-highlight');
+                setTimeout(() => {
+                    document.querySelector('.video-container').classList.remove('violation-highlight');
+                }, 3000);
+            }
+        }
+
+        const modalOverlay = document.getElementById('proctorModalOverlay');
+        const modalTitle = document.getElementById('proctorModalTitle');
+        const modalMessage = document.getElementById('proctorModalMessage');
+
+        function showProctorModal(title, message) {
+            modalTitle.innerText = title;
+            modalMessage.innerText = message;
+            modalOverlay.style.display = 'flex';
+        }
+
+        function closeProctorModal() {
+            modalOverlay.style.display = 'none';
+        }
+
+        async function startWebcam() {
+            const video = document.getElementById('webcamFeed');
+            const placeholder = document.getElementById('videoPlaceholder');
+
+            try {
+                // Initialize the proctoring system
+                window.proctorSystem = new ProctoringSystem();
+
+                video.style.display = 'block';
+                placeholder.style.display = 'none';
+            } catch (err) {
+                console.error("Error accessing webcam or initializing AI: ", err);
+                video.style.display = 'none';
+                placeholder.style.display = 'flex';
+            }
+        }
+
+        // Speech & AI Features
+        function speakQuestion() {
+            const text = document.getElementById('questionText').innerText;
+            if (!text) return;
+
+            window.speechSynthesis.cancel(); // Stop current speech
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.rate = 0.9;
+            utterance.pitch = 1;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        let recognition;
+        let isListening = false;
+        function toggleSTT() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                alert("Speech recognition is not supported in this browser.");
+                return;
+            }
+
+            const micBtn = document.getElementById('micBtn');
+            const answerArea = document.getElementById('answer');
+
+            if (!recognition) {
+                recognition = new SpeechRecognition();
+                recognition.continuous = true;
+                recognition.interimResults = true;
+
+                recognition.onresult = (event) => {
+                    let finalTranscript = '';
+                    for (let i = event.resultIndex; i < event.results.length; ++i) {
+                        if (event.results[i].isFinal) {
+                            finalTranscript += event.results[i][0].transcript;
+                        }
+                    }
+                    if (finalTranscript) {
+                        answerArea.value += (answerArea.value ? ' ' : '') + finalTranscript;
+                    }
+                };
+
+                recognition.onstart = () => {
+                    isListening = true;
+                    micBtn.innerHTML = '<i class="fas fa-stop"></i> Stop Listening';
+                    micBtn.classList.add('btn-primary');
+                };
+
+                recognition.onend = () => {
+                    isListening = false;
+                    micBtn.innerHTML = '<i class="fas fa-microphone"></i> Voice Answer';
+                    micBtn.classList.remove('btn-primary');
+                };
+            }
+
+            if (isListening) {
+                recognition.stop();
+            } else {
+                recognition.start();
+            }
+        }
+
+        function triggerConfetti(score) {
+            if (score >= 80) {
+                const duration = 3 * 1000;
+                const animationEnd = Date.now() + duration;
+                const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 0 };
+
+                const interval = setInterval(function () {
+                    const timeLeft = animationEnd - Date.now();
+                    if (timeLeft <= 0) return clearInterval(interval);
+                    const particleCount = 50 * (timeLeft / duration);
+                    confetti(Object.assign({}, defaults, { particleCount, origin: { x: Math.random(), y: Math.random() - 0.2 } }));
+                }, 250);
+            }
+        }
+
+        // Auto-start on load
+        window.addEventListener('load', () => {
+            const scoreElement = document.querySelector('.score-circle .val');
+            if (scoreElement) {
+                const score = parseInt(scoreElement.innerText);
+                triggerConfetti(score);
+            }
+
+            startWebcam();
+            startTimer();
+            // Optional: Speak question automatically
+            // setTimeout(speakQuestion, 1000);
+        });
+
+        function startTimer() {
+            const timeSpan = document.getElementById('timeRemaining');
+            if (!timeSpan) return;
+
+            let timeLeft = 60;
+            const timer = setInterval(() => {
+                timeLeft--;
+                timeSpan.innerText = timeLeft;
+
+                if (timeLeft <= 10) {
+                    document.getElementById('timerDisplay').style.background = 'rgba(239, 68, 68, 0.4)';
+                }
+
+                if (timeLeft <= 0) {
+                    clearInterval(timer);
+                    const form = document.querySelector('form[action="/submit"]');
+                    if (form) {
+                        const answer = document.getElementById('answer');
+                        if (answer.value.trim() === '') {
+                            answer.value = "[Time Expired] No answer provided.";
+                        }
+                        form.submit();
+                    }
+                }
+            }, 1000);
+        }
+    </script>
+</body>
+
+</html>
